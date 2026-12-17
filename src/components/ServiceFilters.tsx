@@ -1,4 +1,5 @@
 import type { ServiceMeta } from '../types';
+import { getQuickDateRanges } from '../quickDateRanges';
 
 interface ServiceFiltersProps {
   services: ServiceMeta[];
@@ -24,17 +25,7 @@ export default function ServiceFilters({
   const inputClass =
     'block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 ' +
     'shadow-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-1';
-  const dateOffset = (date: string, days: number) => {
-    if (!date) return '';
-    const value = new Date(`${date}T00:00:00Z`);
-    value.setUTCDate(value.getUTCDate() + days);
-    return value.toISOString().slice(0, 10);
-  };
-  const ranges = [
-    { label: '7 days', from: dateOffset(maxDate, -6), to: maxDate },
-    { label: '30 days', from: dateOffset(maxDate, -29), to: maxDate },
-    { label: 'All data', from: minDate, to: maxDate },
-  ].map((range) => ({ ...range, from: range.from < minDate ? minDate : range.from }));
+  const ranges = getQuickDateRanges(minDate, maxDate);
 
   return (
     <section
