@@ -77,9 +77,10 @@ export default function TrendChart({
               tickFormatter={(value: number) => formatNumber(value)}
             />
             <Tooltip
-              formatter={(value: number | string) =>
-                typeof value === 'number' ? [`${value.toFixed(2)} ${unit}`, title] : [value, title]
-              }
+              formatter={(value: unknown) => [
+                typeof value === 'number' ? `${value.toFixed(2)} ${unit}` : String(value ?? '—'),
+                title,
+              ]}
               labelFormatter={(label) => formatShortDate(String(label))}
               contentStyle={{
                 borderRadius: 8,
