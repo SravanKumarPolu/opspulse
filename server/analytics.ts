@@ -181,14 +181,14 @@ export function computeKpiDeltas(
     requests: {
       value: sufficient ? requestDelta : null,
       label: !sufficient || requestDelta === null ? '—' : formatSigned(requestDelta, 1, '%'),
-      sufficient: errorSufficient,
-      note: errorNote,
+      sufficient,
+      note,
     },
     errorRate: {
       value: errorDelta,
       label: errorDelta === null ? '—' : formatSigned(errorDelta, 2, ' pp'),
-      sufficient,
-      note,
+      sufficient: errorSufficient,
+      note: errorNote,
     },
     cost: {
       value: sufficient ? costDelta : null,

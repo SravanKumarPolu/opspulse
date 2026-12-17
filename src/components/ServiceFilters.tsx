@@ -96,11 +96,16 @@ export default function ServiceFilters({
           <input
             id="from-filter"
             type="date"
+            required
             className={inputClass}
             value={from}
             min={minDate}
             max={to || maxDate}
-            onChange={(event) => onChange({ service, from: event.target.value, to })}
+            onChange={(event) => {
+              if (event.currentTarget.value) {
+                onChange({ service, from: event.currentTarget.value, to });
+              }
+            }}
           />
         </div>
 
@@ -111,11 +116,16 @@ export default function ServiceFilters({
           <input
             id="to-filter"
             type="date"
+            required
             className={inputClass}
             value={to}
             min={from || minDate}
             max={maxDate}
-            onChange={(event) => onChange({ service, from, to: event.target.value })}
+            onChange={(event) => {
+              if (event.currentTarget.value) {
+                onChange({ service, from, to: event.currentTarget.value });
+              }
+            }}
           />
         </div>
 

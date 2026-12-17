@@ -14,7 +14,7 @@ import {
   formatUsd,
 } from './format';
 
-type Status = 'loading' | 'ready' | 'error';
+type Status = 'loading' | 'ready' | 'empty' | 'error';
 
 const navigation = [
   { label: 'Overview', href: '#overview', marker: '01' },
@@ -57,6 +57,7 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const visibleNavigation = status === 'empty' ? navigation.slice(0, 1) : navigation;
   const lastQuery = useRef<string | null>(null);
   const initialized = useRef(false);
 
@@ -73,10 +74,20 @@ export default function App() {
         ]);
         if (cancelled) return;
         setAvailableServices(services.services as ServiceMeta[]);
+        const minDate = health.dataset.minDate as string;
+        const maxDate = health.dataset.maxDate as string;
+        if (!minDate || !maxDate) {
+          initialized.current = true;
+          setFrom('');
+          setTo('');
+          setError(null);
+          setStatus('empty');
+          return;
+        }
         if (!initialized.current) {
           initialized.current = true;
-          setFrom(health.dataset.minDate as string);
-          setTo(health.dataset.maxDate as string);
+          setFrom(minDate);
+          setTo(maxDate);
         }
         setError(null);
       })
@@ -171,11 +182,13 @@ export default function App() {
   const isEmpty = data !== null && data.reportingPeriod.observedDays === 0;
   const statusLabel = status === 'loading' && !data
     ? 'Loading dashboard'
-    : refreshing
-      ? 'Updating dashboard'
-      : error
-        ? 'Connection issue'
-        : 'Dataset loaded';
+    : status === 'empty'
+      ? 'No usable data'
+      : refreshing
+        ? 'Updating dashboard'
+        : error
+          ? 'Connection issue'
+          : 'Dataset loaded';
 
   return (
     <div className="min-h-screen bg-[#f4f6fa] lg:flex">
@@ -200,7 +213,7 @@ export default function App() {
         <div className="px-4 pt-7">
           <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Workspace</p>
           <nav aria-label="Dashboard sections" className="mt-3 space-y-1">
-            {navigation.map((item) => (
+            {visibleNavigation.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
@@ -228,7 +241,7 @@ export default function App() {
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.55)]" />
             </div>
             <p className="mt-2 text-sm font-medium text-white">Local JSON source</p>
-            <p className="mt-1 text-xs text-slate-400">Read only · {data ? formatDate(data.datasetRange.max) : 'Loading dates'}</p>
+            <p className="mt-1 text-xs text-slate-400">Read only · {data ? formatDate(data.datasetRange.max) : status === 'empty' ? 'No usable rows' : 'Loading dates'}</p>
           </div>
           <p className="px-1 pt-4 text-[10px] text-slate-500">OPSPULSE · OPERATIONS CONSOLE</p>
         </div>
@@ -249,13 +262,13 @@ export default function App() {
             </div>
             <div className="ml-auto flex items-center gap-3">
               <div role="status" aria-live="polite" className="hidden items-center gap-2 text-xs text-slate-600 sm:flex">
-                <span className={`h-2 w-2 rounded-full ${error ? 'bg-amber-500' : refreshing ? 'animate-pulse bg-brand-500' : 'bg-emerald-500'}`} />
+                <span className={`h-2 w-2 rounded-full ${error || status === 'empty' ? 'bg-amber-500' : refreshing ? 'animate-pulse bg-brand-500' : 'bg-emerald-500'}`} />
                 {statusLabel}
               </div>
               <div className="hidden h-6 w-px bg-slate-200 sm:block" />
               <div className="hidden text-right sm:block">
-                <p className="text-[10px] uppercase tracking-wide text-slate-400">Data through</p>
-                <p className="text-xs font-medium text-slate-700">{formatDate(data?.datasetRange.max)}</p>
+                <p className="text-[10px] uppercase tracking-wide text-slate-400">{status === 'empty' ? 'Dataset status' : 'Data through'}</p>
+                <p className="text-xs font-medium text-slate-700">{status === 'empty' ? 'No usable rows' : formatDate(data?.datasetRange.max)}</p>
               </div>
               <button
                 type="button"
@@ -270,7 +283,7 @@ export default function App() {
             </div>
           </div>
           <nav aria-label="Dashboard sections" className="flex gap-1 overflow-x-auto border-t border-slate-100 px-4 py-2 lg:hidden sm:px-6">
-            {navigation.map((item) => (
+            {visibleNavigation.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
@@ -292,22 +305,24 @@ export default function App() {
               <p className="mt-1.5 text-sm text-slate-500">
                 {data
                   ? `${formatDate(data.reportingPeriod.from)} – ${formatDate(data.reportingPeriod.to)} · ${data.reportingPeriod.calendarDays} calendar ${data.reportingPeriod.calendarDays === 1 ? 'day' : 'days'} · ${data.reportingPeriod.observedDays} observed ${data.reportingPeriod.observedDays === 1 ? 'day' : 'days'}`
-                  : 'Loading your reporting period…'}
+                  : status === 'empty' ? 'No reporting period is available' : 'Loading your reporting period…'}
               </p>
             </div>
             <p className="text-xs text-slate-500">{availableServices.length ? `${availableServices.length} services monitored` : ''}</p>
           </div>
 
-          <ServiceFilters
-            services={availableServices}
-            service={service}
-            from={from}
-            to={to}
-            minDate={data?.datasetRange.min ?? from}
-            maxDate={data?.datasetRange.max ?? to}
-            onChange={handleFilterChange}
-            onReset={handleReset}
-          />
+          {status !== 'empty' ? (
+            <ServiceFilters
+              services={availableServices}
+              service={service}
+              from={from}
+              to={to}
+              minDate={data?.datasetRange.min ?? from}
+              maxDate={data?.datasetRange.max ?? to}
+              onChange={handleFilterChange}
+              onReset={handleReset}
+            />
+          ) : null}
 
           {status === 'error' && !data ? (
             <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-8 text-center">
@@ -338,6 +353,23 @@ export default function App() {
                 <div key={index} className="h-36 animate-pulse rounded-xl border border-slate-200 bg-white" />
               ))}
               <div className="col-span-full h-72 animate-pulse rounded-xl border border-slate-200 bg-white" />
+            </div>
+          ) : null}
+
+          {status === 'empty' && !data ? (
+            <div role="status" aria-live="polite" className="rounded-xl border border-amber-200 bg-white p-8 text-center shadow-sm">
+              <h2 className="text-base font-semibold text-slate-900">No usable data is available</h2>
+              <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-600">
+                The dataset has no rows with a valid date and service name, so OpsPulse cannot build a reporting period yet.
+                Check the JSON records and refresh the dashboard.
+              </p>
+              <button
+                type="button"
+                onClick={handleRetry}
+                className="mt-4 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+              >
+                Check again
+              </button>
             </div>
           ) : null}
 

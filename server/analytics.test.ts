@@ -52,15 +52,30 @@ function seriesOfDays(
 
 describe('cleanDataset', () => {
   it('removes exact duplicate records but keeps distinct rows', () => {
+    const original = row();
+    const reordered = Object.fromEntries(Object.entries(original).reverse()) as RawUsageRecord;
     const dataset = cleanDataset([
-      row(),
-      row(),
+      original,
+      reordered,
       row({ date: '2026-10-02', requests: 500 }),
     ]);
 
     expect(dataset.quality.sourceRecords).toBe(3);
     expect(dataset.quality.exactDuplicatesRemoved).toBe(1);
     expect(dataset.records).toHaveLength(2);
+  });
+
+  it('quarantines non-object JSON entries instead of crashing', () => {
+    const dataset = cleanDataset([null, 7, ['not', 'a', 'record']]);
+
+    expect(dataset.quality.sourceRecords).toBe(3);
+    expect(dataset.quality.malformedRecords).toBe(3);
+    expect(dataset.records).toHaveLength(0);
+    expect(dataset.unresolved.map((entry) => entry.reason)).toEqual([
+      'malformed',
+      'malformed',
+      'malformed',
+    ]);
   });
 
   it('keeps missing latency as null instead of zero', () => {
@@ -287,6 +302,23 @@ describe('trend detection', () => {
 });
 
 describe('edge cases', () => {
+  it('keeps request deltas available when error-count coverage is insufficient', () => {
+    const records = seriesOfDays(14, (day) => ({
+      errors: day >= 11 ? null : 10,
+      costUsd: day < 7 ? 10 : 11,
+    }));
+
+    const deltas = computeKpiDeltas(records, '2026-10-01', '2026-10-14');
+
+    expect(deltas.requests.sufficient).toBe(true);
+    expect(deltas.requests.value).toBe(0);
+    expect(deltas.requests.note).toBe('vs previous 7 days');
+    expect(deltas.cost.sufficient).toBe(true);
+    expect(deltas.errorRate.sufficient).toBe(false);
+    expect(deltas.errorRate.value).toBeNull();
+    expect(deltas.errorRate.note).toContain('Insufficient error data');
+  });
+
   it('hides KPI deltas when the current comparison window has no observations', () => {
     const deltas = computeKpiDeltas(
       [record({ date: '2026-10-18', service: 'web-gateway' })],

@@ -87,15 +87,17 @@ interface ParsedRow {
  * Validates one raw row. Numeric values that are absent or non-numeric stay
  * `null`; they are never coerced to zero.
  */
-function parseRow(raw: RawUsageRecord, index: number): ParsedRow {
+function parseRow(value: unknown, index: number): ParsedRow {
+  const isObjectRecord = value !== null && typeof value === 'object' && !Array.isArray(value);
+  const raw = (isObjectRecord ? value : {}) as RawUsageRecord;
   const flags: RecordFlag[] = [];
   const date = asNonEmptyString(raw.date);
   const service = asNonEmptyString(raw.service);
 
-  let malformedReason: string | null = null;
-  if (!date || !isValidIsoDate(date)) {
+  let malformedReason: string | null = isObjectRecord ? null : `Row ${index + 1}: value must be a JSON object`;
+  if (malformedReason === null && (!date || !isValidIsoDate(date))) {
     malformedReason = `Row ${index + 1}: missing or invalid date`;
-  } else if (!service) {
+  } else if (malformedReason === null && !service) {
     malformedReason = `Row ${index + 1}: missing service name`;
   }
 
@@ -152,7 +154,7 @@ function stableStringify(value: unknown): string {
 }
 
 /**
- * Removes exact duplicates (every field identical, including key order).
+ * Removes exact duplicates (every field value identical, regardless of key order).
  * Returns the deduplicated rows and how many were dropped.
  */
 export function removeExactDuplicates(rows: ParsedRow[]): { rows: ParsedRow[]; removed: number } {
@@ -296,7 +298,7 @@ function calendarDates(from: string, to: string): string[] {
  * Exported so the cleaning rules are unit-testable without touching the file
  * system.
  */
-export function cleanDataset(rawRows: RawUsageRecord[]): Dataset {
+export function cleanDataset(rawRows: unknown[]): Dataset {
   const parsed = rawRows.map(parseRow);
   const malformed = parsed.filter((row) => row.malformedReason !== null);
   const structurallyValid = parsed.filter((row) => row.malformedReason === null);
@@ -414,5 +416,5 @@ export function loadDataFile(filePath = process.env.DATA_FILE ?? DEFAULT_DATA_FI
   if (!Array.isArray(parsed)) {
     throw new Error(`Dataset at ${filePath} is not a JSON array.`);
   }
-  return cleanDataset(parsed as RawUsageRecord[]);
+  return cleanDataset(parsed);
 }

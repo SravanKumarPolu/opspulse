@@ -34,13 +34,14 @@ src/                           React presentation layer (fetch, render, filter)
 - **One dashboard endpoint** returns KPIs, priority list, series, table rows and quality in a single payload. Separate endpoints would need four loading states and could disagree about the active filter. `/api/services` and `/api/health` stay separate because the filter needs options before the first query.
 - **The API is the single source of truth for ambiguity.** Unresolved records are returned separately and never folded into service rows.
 - **Dev:** Vite on `5173` proxies `/api` to Express on `8787`; `concurrently` runs both. **Prod:** Express serves the built `dist/` directory, so one process serves the whole app.
+- **Vercel:** the `api/` handlers expose the same health, service and dashboard endpoints; the source dataset is included with each function.
 
 ## Installation and startup
 
 Requires Node.js 20+.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -86,7 +87,7 @@ npm start          # serves dist/ and the API on http://localhost:8787
 - `quality` — cleaning counters and per-service date gaps
 - `unresolved` — the held-back records themselves
 
-Errors: `400` for an unknown service, malformed dates or `from > to`; `404` for unknown API routes. If the dataset cannot be read or parsed, the server logs the error and exits at startup.
+Errors: `400` for an unknown service, repeated query parameters, malformed/out-of-range dates or `from > to`; `404` for unknown API routes. If the dataset cannot be read or parsed, the server logs the error and exits at startup.
 
 ## Metric definitions
 
@@ -160,9 +161,13 @@ The suite covers:
 - deterioration detection firing and staying quiet on stable data
 - insufficient data reported instead of a fabricated trend
 - new errors after a clean week
-- empty dataset and calendar-gap series points
+- empty datasets, malformed non-object rows and calendar-gap series points
 
 Type checking: `npm run typecheck`. Production build: `npm run build`.
+
+## AI assistance and independent verification
+
+AI assistance was used during implementation and review. The dataset totals and trend windows were independently recalculated from the original JSON with a temporary Python script; representative API results were compared against those calculations. The clean-install test suite and production build were run before publishing. The source JSON was not modified.
 
 ## Known limitations
 
@@ -171,7 +176,7 @@ Type checking: `npm run typecheck`. Production build: `npm run build`.
 - A benign service-name variant would be quarantined along with a suspicious one; attribution is never guessed.
 - Trend detection needs at least five observed days in each seven-day window. Services with sparser history are reported as insufficient rather than assessed.
 - Cost is normalised per observed day to avoid false flags from gaps, which slightly smooths genuine day-to-day cost changes.
-- The bundle is a single 580.25 kB JavaScript chunk (165.79 kB gzipped) in the current build because Recharts is imported eagerly. It is acceptable for an internal dashboard, but code-splitting could help on slow links.
+- Recharts is served in a separate chart chunk to keep the application and chart code independently cacheable.
 - No authentication or multi-user support, by design for this scope.
 
 ## One meaningful improvement with more time

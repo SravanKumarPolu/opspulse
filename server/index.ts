@@ -49,9 +49,21 @@ function badRequest(res: Response<ApiError>, message: string): void {
 }
 
 app.get('/api/dashboard', (req: Request, res: Response<DashboardPayload | ApiError>) => {
-  const serviceParam = typeof req.query.service === 'string' ? req.query.service : 'all';
-  const fromParam = typeof req.query.from === 'string' ? req.query.from : undefined;
-  const toParam = typeof req.query.to === 'string' ? req.query.to : undefined;
+  const rawService = req.query.service;
+  const rawFrom = req.query.from;
+  const rawTo = req.query.to;
+  if (
+    (rawService !== undefined && typeof rawService !== 'string') ||
+    (rawFrom !== undefined && typeof rawFrom !== 'string') ||
+    (rawTo !== undefined && typeof rawTo !== 'string')
+  ) {
+    badRequest(res, 'Each query parameter must have a single value.');
+    return;
+  }
+
+  const serviceParam = typeof rawService === 'string' ? rawService : 'all';
+  const fromParam = typeof rawFrom === 'string' ? rawFrom : undefined;
+  const toParam = typeof rawTo === 'string' ? rawTo : undefined;
 
   if ((fromParam === undefined) !== (toParam === undefined)) {
     badRequest(res, 'Provide both "from" and "to", or neither.');
@@ -67,6 +79,10 @@ app.get('/api/dashboard', (req: Request, res: Response<DashboardPayload | ApiErr
   }
   if (from > to) {
     badRequest(res, '"from" must be on or before "to".');
+    return;
+  }
+  if (from < dataset.minDate || to > dataset.maxDate) {
+    badRequest(res, `Dates must be within the available dataset range (${dataset.minDate} to ${dataset.maxDate}).`);
     return;
   }
 
